@@ -1,5 +1,6 @@
 -- Raw load of the lab's CSV exports, for investigation only (not the design schema).
--- Imported with pgAdmin Import/Export: csv, header on, delimiter comma, quote and escape double-quote.
+-- Imported with pgAdmin Import/Export: csv, header on, delimiter comma,
+-- quote and escape double-quote.
 CREATE SCHEMA scratch;
 
 CREATE TABLE scratch.class_bookings (
