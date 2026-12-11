@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -16,7 +17,8 @@ import javax.sql.DataSource;
  * Books, reads, reinstates and cancels bookings, writing a booking_audit row in the same
  * transaction. Bookings are never physically deleted (the brief: history is never lost), so
  * cancelling is this entity's delete and reinstating is its update. A cancellation hands the
- * freed seat to the first member on the session's waitlist in the same transaction (A17).
+ * freed seat to the first member on the session's waitlist in the same transaction, and
+ * fillFreeSeats does the same for every seat a capacity increase opens (A17).
  */
 public class BookingDao {
 
@@ -49,7 +51,8 @@ public class BookingDao {
             WHERE booking_id = ? AND status = 'booked'
             RETURNING booking_id, member_id, session_id, seat_no, booked_at, status""";
     // The first member still waiting for this session who doesn't already hold a seat in it.
-    // FOR UPDATE locks that entry, so two cancellations at once can't give it two seats.
+    // FOR UPDATE locks that entry, so two hand-overs at once can't give it two seats; SKIP LOCKED
+    // lets the other hand-over move on to the next member instead of waiting.
     private static final String FIRST_WAITING = """
             SELECT w.entry_id, w.member_id
             FROM waitlist_entry w
@@ -60,7 +63,7 @@ public class BookingDao {
                                 AND b.status = 'booked')
             ORDER BY w.joined_at, w.entry_id
             LIMIT 1
-            FOR UPDATE""";
+            FOR UPDATE SKIP LOCKED""";
     private static final String MARK_ENTRY_BOOKED = """
             UPDATE waitlist_entry SET status = 'booked', booking_id = ?
             WHERE entry_id = ?""";
@@ -107,6 +110,20 @@ public class BookingDao {
         });
     }
 
+    /**
+     * Gives free seats to the members waiting, first come first served, until nobody is waiting
+     * or no seat is left. Run it after raising a session's capacity. Returns how many were booked.
+     */
+    public int fillFreeSeats(long sessionId, long staffId) throws BusinessRuleException {
+        return inTransaction("Filling free seats in session " + sessionId, connection -> {
+            int booked = 0;
+            while (bookFirstWaiting(connection, sessionId, staffId)) {
+                booked++;
+            }
+            return booked;
+        });
+    }
+
     /** Gives a cancelled booking a seat again, if the class still has one free. */
     public Booking reinstate(long bookingId, long staffId) throws BusinessRuleException {
         String attempt = "Reinstating booking " + bookingId;
@@ -148,8 +165,13 @@ public class BookingDao {
         }
     }
 
-    /** The new booking goes through the same INSERT, so the capacity rule still guards it. */
-    private static void bookFirstWaiting(Connection connection, long sessionId, long staffId)
+    /**
+     * Books the first member waiting into a free seat. The booking goes through the same INSERT,
+     * so the database still decides whether a seat is free. If it refuses because none is, the
+     * savepoint undoes only this hand-over and the caller's work stands. Returns false when
+     * nobody is waiting or no seat is free.
+     */
+    private static boolean bookFirstWaiting(Connection connection, long sessionId, long staffId)
             throws SQLException, BusinessRuleException {
         long entryId;
         long memberId;
@@ -157,23 +179,35 @@ public class BookingDao {
             first.setLong(1, sessionId);
             try (ResultSet waiting = first.executeQuery()) {
                 if (!waiting.next()) {
-                    return;
+                    return false;
                 }
                 entryId = waiting.getLong("entry_id");
                 memberId = waiting.getLong("member_id");
             }
         }
-        String attempt = "Giving the freed seat to member " + memberId;
-        Booking given = changeOne(connection, INSERT_BOOKING, attempt, statement -> {
-            statement.setLong(1, memberId);
-            statement.setLong(2, sessionId);
-        });
+        Savepoint beforeHandOver = connection.setSavepoint();
+        Booking given;
+        try {
+            given = changeOne(connection, INSERT_BOOKING, "Giving a seat to member " + memberId,
+                    statement -> {
+                        statement.setLong(1, memberId);
+                        statement.setLong(2, sessionId);
+                    });
+        } catch (SQLException refused) {
+            if (!SqlRefusals.isNoSeatLeft(refused)) {
+                throw refused;
+            }
+            connection.rollback(beforeHandOver);
+            return false;
+        }
         try (PreparedStatement markBooked = connection.prepareStatement(MARK_ENTRY_BOOKED)) {
             markBooked.setLong(1, given.bookingId());
             markBooked.setLong(2, entryId);
             markBooked.executeUpdate();
         }
         writeAudit(connection, given.bookingId(), "created", null, BookingStatus.BOOKED, staffId);
+        connection.releaseSavepoint(beforeHandOver);
+        return true;
     }
 
     /** Runs one change that must hit exactly one row, and returns that row. */

@@ -20,9 +20,15 @@ import javax.sql.DataSource;
  */
 public class WaitlistDao {
 
+    // Adds the entry only while the session is full, in the same statement that checks it, so a
+    // member is never left waiting for a class that has a free seat (A19).
     private static final String INSERT_ENTRY = """
             INSERT INTO waitlist_entry (member_id, session_id, added_by)
-            VALUES (?, ?, ?)
+            SELECT ?, cs.session_id, ?
+            FROM class_session cs
+            WHERE cs.session_id = ?
+              AND (SELECT count(*) FROM booking b
+                   WHERE b.session_id = cs.session_id AND b.status = 'booked') >= cs.capacity
             RETURNING entry_id, member_id, session_id, joined_at, status, booking_id,
                       informed_at""";
     private static final String WITHDRAW_ENTRY = """
@@ -41,32 +47,38 @@ public class WaitlistDao {
             WHERE status = 'booked' AND informed_at IS NULL
             ORDER BY joined_at, entry_id""";
 
+    private static final String NOT_IN_STATE = "no such waitlist entry in the right state";
+
     private final DataSource dataSource;
 
     public WaitlistDao(DataSource dataSource) {
         this.dataSource = dataSource;
     }
 
-    /** The staff member in the request is recorded as the one who added the member. */
+    /**
+     * Only for a full session: with a free seat the member should book it instead. The staff
+     * member in the request is recorded as the one who added the member.
+     */
     public WaitlistEntry join(BookingRequest request) throws BusinessRuleException {
         String attempt = "Putting member " + request.memberId() + " on the waitlist for session "
                 + request.sessionId();
-        return changeOne(INSERT_ENTRY, attempt, statement -> {
-            statement.setLong(1, request.memberId());
-            statement.setLong(2, request.sessionId());
-            statement.setLong(3, request.staffId());
-        });
+        return changeOne(INSERT_ENTRY, attempt, "the session has a free seat to book instead,"
+                + " or doesn't exist", statement -> {
+                    statement.setLong(1, request.memberId());
+                    statement.setLong(2, request.staffId());
+                    statement.setLong(3, request.sessionId());
+                });
     }
 
     public WaitlistEntry withdraw(long entryId) throws BusinessRuleException {
-        return changeOne(WITHDRAW_ENTRY, "Withdrawing waitlist entry " + entryId,
+        return changeOne(WITHDRAW_ENTRY, "Withdrawing waitlist entry " + entryId, NOT_IN_STATE,
                 statement -> statement.setLong(1, entryId));
     }
 
     /** Records that staff told the member about the seat they were given. */
     public WaitlistEntry markInformed(long entryId) throws BusinessRuleException {
         return changeOne(MARK_INFORMED, "Marking waitlist entry " + entryId + " as informed",
-                statement -> statement.setLong(1, entryId));
+                NOT_IN_STATE, statement -> statement.setLong(1, entryId));
     }
 
     /** Members given a seat from the waitlist whom staff haven't told yet, oldest first. */
@@ -85,15 +97,15 @@ public class WaitlistDao {
         }
     }
 
-    private WaitlistEntry changeOne(String sql, String attempt, Parameters parameters)
-            throws BusinessRuleException {
+    private WaitlistEntry changeOne(String sql, String attempt, String whyNothingChanged,
+            Parameters parameters) throws BusinessRuleException {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             parameters.bind(statement);
             try (ResultSet changed = statement.executeQuery()) {
                 if (!changed.next()) {
-                    throw new BusinessRuleException(attempt
-                            + " was refused: no such waitlist entry in the right state");
+                    throw new BusinessRuleException(attempt + " was refused: "
+                            + whyNothingChanged);
                 }
                 return toEntry(changed);
             }

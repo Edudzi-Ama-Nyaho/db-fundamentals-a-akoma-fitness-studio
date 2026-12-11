@@ -15,6 +15,16 @@ public final class SqlRefusals {
     private SqlRefusals() {
     }
 
+    /** True when the database refused a booking because the class has no free seat left. */
+    public static boolean isNoSeatLeft(SQLException failure) {
+        String detail = failure.getMessage() == null ? "" : failure.getMessage();
+        boolean classFull = CHECK_VIOLATION.equals(failure.getSQLState())
+                && detail.contains("seat_within_capacity");
+        boolean seatJustTaken = UNIQUE_VIOLATION.equals(failure.getSQLState())
+                && detail.contains("one_active_booking_per_seat");
+        return classFull || seatJustTaken;
+    }
+
     /** Empty when the failure isn't a rule refusal, so the caller treats it as a real fault. */
     public static Optional<BusinessRuleException> asRuleBroken(SQLException failure,
             String attempt) {

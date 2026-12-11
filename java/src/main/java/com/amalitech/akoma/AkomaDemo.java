@@ -58,6 +58,7 @@ public final class AkomaDemo {
             refuseDeletingHistory(kofi);
             deleteMemberWithNoHistory();
             handFreedSeatToWaitlist(strength, esiQuaye, frontDesk);
+            refuseWaitingForClassWithFreeSeat(esiQuaye, frontDesk);
         }
 
         private Member signUpMemberWithQuoteInName() throws BusinessRuleException {
@@ -155,6 +156,17 @@ public final class AkomaDemo {
                 waitlist.markInformed(toInform.entryId());
                 System.out.println("12. Front desk told member " + toInform.memberId()
                         + " about booking " + toInform.bookingId() + " and marked them informed");
+            }
+        }
+
+        private void refuseWaitingForClassWithFreeSeat(long esiQuaye, long frontDesk) {
+            long pilates = lookup.sessionId("Pilates", EMPTY_PILATES_CLASS);
+            try {
+                waitlist.join(new BookingRequest(esiQuaye, pilates, frontDesk));
+                System.out.println("13. UNEXPECTED: joined the waitlist of a class with a free"
+                        + " seat");
+            } catch (BusinessRuleException refusal) {
+                System.out.println("13. " + refusal.getMessage());
             }
         }
 

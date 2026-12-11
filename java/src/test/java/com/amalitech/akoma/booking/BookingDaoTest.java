@@ -86,4 +86,21 @@ class BookingDaoTest {
         Booking given = bookings.findByMember(waiting.memberId()).get(0);
         assertEquals(BookingStatus.BOOKED, given.status());
     }
+
+    @Test
+    void fillingFreeSeatsBooksTheMembersWaitingAfterCapacityIsRaised()
+            throws BusinessRuleException, SQLException {
+        long session = testData.newSession(1);
+        Member booker = testData.newMember("Seat Holder");
+        Member first = testData.newMember("First In Line");
+        Member second = testData.newMember("Second In Line");
+        bookings.book(new BookingRequest(booker.memberId(), session, frontDesk));
+        waitlist.join(new BookingRequest(first.memberId(), session, frontDesk));
+        waitlist.join(new BookingRequest(second.memberId(), session, frontDesk));
+        testData.raiseCapacity(session, 3);
+
+        int booked = bookings.fillFreeSeats(session, frontDesk);
+
+        assertEquals(2, booked);
+    }
 }
