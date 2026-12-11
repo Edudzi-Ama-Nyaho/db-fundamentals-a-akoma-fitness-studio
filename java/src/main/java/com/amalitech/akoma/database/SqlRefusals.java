@@ -17,7 +17,7 @@ public final class SqlRefusals {
 
     /** Empty when the failure isn't a rule refusal, so the caller treats it as a real fault. */
     public static Optional<BusinessRuleException> asRuleBroken(SQLException failure,
-                                                               String attempt) {
+            String attempt) {
         String state = failure.getSQLState();
         String detail = failure.getMessage() == null ? "" : failure.getMessage();
         String rule = null;
@@ -29,6 +29,9 @@ public final class SqlRefusals {
         } else if (UNIQUE_VIOLATION.equals(state)
                 && detail.contains("one_active_booking_per_seat")) {
             rule = "another booking took the same seat at the same moment; try again";
+        } else if (UNIQUE_VIOLATION.equals(state)
+                && detail.contains("one_waiting_entry_per_member")) {
+            rule = "the member is already waiting for this session";
         } else if (UNIQUE_VIOLATION.equals(state) && detail.contains("member_email_unique")) {
             rule = "another member already uses this email, whatever the capitals";
         } else if (RESTRICT_VIOLATION.equals(state)) {

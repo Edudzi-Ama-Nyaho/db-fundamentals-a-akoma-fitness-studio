@@ -15,7 +15,8 @@ import javax.sql.DataSource;
 /**
  * Books, reads, reinstates and cancels bookings, writing a booking_audit row in the same
  * transaction. Bookings are never physically deleted (the brief: history is never lost), so
- * cancelling is this entity's delete and reinstating is its update.
+ * cancelling is this entity's delete and reinstating is its update. A cancellation hands the
+ * freed seat to the first member on the session's waitlist in the same transaction (A17).
  */
 public class BookingDao {
 
@@ -47,6 +48,22 @@ public class BookingDao {
             UPDATE booking SET status = 'cancelled', seat_no = NULL
             WHERE booking_id = ? AND status = 'booked'
             RETURNING booking_id, member_id, session_id, seat_no, booked_at, status""";
+    // The first member still waiting for this session who doesn't already hold a seat in it.
+    // FOR UPDATE locks that entry, so two cancellations at once can't give it two seats.
+    private static final String FIRST_WAITING = """
+            SELECT w.entry_id, w.member_id
+            FROM waitlist_entry w
+            WHERE w.session_id = ? AND w.status = 'waiting'
+              AND NOT EXISTS (SELECT 1 FROM booking b
+                              WHERE b.member_id = w.member_id
+                                AND b.session_id = w.session_id
+                                AND b.status = 'booked')
+            ORDER BY w.joined_at, w.entry_id
+            LIMIT 1
+            FOR UPDATE""";
+    private static final String MARK_ENTRY_BOOKED = """
+            UPDATE waitlist_entry SET status = 'booked', booking_id = ?
+            WHERE entry_id = ?""";
     private static final String INSERT_AUDIT = """
             INSERT INTO booking_audit (booking_id, operation, old_status, new_status, changed_by)
             VALUES (?, ?, ?, ?, ?)""";
@@ -77,6 +94,7 @@ public class BookingDao {
         });
     }
 
+    /** Cancels the booking and gives the freed seat to the first member waiting, if any. */
     public Booking cancel(long bookingId, long staffId) throws BusinessRuleException {
         String attempt = "Cancelling booking " + bookingId;
         return inTransaction(attempt, connection -> {
@@ -84,6 +102,7 @@ public class BookingDao {
                     statement -> statement.setLong(1, bookingId));
             writeAudit(connection, bookingId, "cancelled", BookingStatus.BOOKED,
                     BookingStatus.CANCELLED, staffId);
+            bookFirstWaiting(connection, booking.sessionId(), staffId);
             return booking;
         });
     }
@@ -127,6 +146,34 @@ public class BookingDao {
                     () -> new DataAccessException(attempt + " failed: " + failure.getMessage(),
                             failure));
         }
+    }
+
+    /** The new booking goes through the same INSERT, so the capacity rule still guards it. */
+    private static void bookFirstWaiting(Connection connection, long sessionId, long staffId)
+            throws SQLException, BusinessRuleException {
+        long entryId;
+        long memberId;
+        try (PreparedStatement first = connection.prepareStatement(FIRST_WAITING)) {
+            first.setLong(1, sessionId);
+            try (ResultSet waiting = first.executeQuery()) {
+                if (!waiting.next()) {
+                    return;
+                }
+                entryId = waiting.getLong("entry_id");
+                memberId = waiting.getLong("member_id");
+            }
+        }
+        String attempt = "Giving the freed seat to member " + memberId;
+        Booking given = changeOne(connection, INSERT_BOOKING, attempt, statement -> {
+            statement.setLong(1, memberId);
+            statement.setLong(2, sessionId);
+        });
+        try (PreparedStatement markBooked = connection.prepareStatement(MARK_ENTRY_BOOKED)) {
+            markBooked.setLong(1, given.bookingId());
+            markBooked.setLong(2, entryId);
+            markBooked.executeUpdate();
+        }
+        writeAudit(connection, given.bookingId(), "created", null, BookingStatus.BOOKED, staffId);
     }
 
     /** Runs one change that must hit exactly one row, and returns that row. */

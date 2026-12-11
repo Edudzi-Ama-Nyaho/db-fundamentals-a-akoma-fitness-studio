@@ -8,6 +8,7 @@ import com.amalitech.akoma.database.BusinessRuleException;
 import com.amalitech.akoma.database.DatabaseSettings;
 import com.amalitech.akoma.database.StudioLookup;
 import com.amalitech.akoma.member.Member;
+import com.amalitech.akoma.waitlist.WaitlistDao;
 import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 class BookingDaoTest {
 
     private BookingDao bookings;
+    private WaitlistDao waitlist;
     private StudioTestData testData;
     private long frontDesk;
 
@@ -24,6 +26,7 @@ class BookingDaoTest {
     void connect() {
         DataSource dataSource = DatabaseSettings.fromEnvironment();
         bookings = new BookingDao(dataSource);
+        waitlist = new WaitlistDao(dataSource);
         testData = new StudioTestData(dataSource);
         frontDesk = new StudioLookup(dataSource).staffId("Esi (front desk)");
     }
@@ -67,5 +70,20 @@ class BookingDaoTest {
         bookings.cancel(booking.bookingId(), frontDesk);
 
         assertEquals(1, testData.auditRows(booking.bookingId(), "cancelled", frontDesk));
+    }
+
+    @Test
+    void cancellingBooksTheFirstMemberWaitingIntoTheFreedSeat()
+            throws BusinessRuleException, SQLException {
+        long session = testData.newSession(1);
+        Member booker = testData.newMember("Seat Holder");
+        Member waiting = testData.newMember("First In Line");
+        Booking held = bookings.book(new BookingRequest(booker.memberId(), session, frontDesk));
+        waitlist.join(new BookingRequest(waiting.memberId(), session, frontDesk));
+
+        bookings.cancel(held.bookingId(), frontDesk);
+
+        Booking given = bookings.findByMember(waiting.memberId()).get(0);
+        assertEquals(BookingStatus.BOOKED, given.status());
     }
 }
