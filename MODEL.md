@@ -27,6 +27,10 @@ erDiagram
   STAFF ||--o{ BOOKING_AUDIT : makes
   MEMBER ||--o{ MEMBER_NOTE : "has"
   STAFF ||--o{ MEMBER_NOTE : writes
+  MEMBER ||--o{ WAITLIST_ENTRY : "waits as"
+  CLASS_SESSION ||--o{ WAITLIST_ENTRY : "is waited for in"
+  STAFF ||--o{ WAITLIST_ENTRY : adds
+  BOOKING |o--o| WAITLIST_ENTRY : "is given through"
 ```
 
 How to read it:
@@ -113,6 +117,16 @@ erDiagram
     id changed_by FK "staff"
     datetime changed_at
   }
+  WAITLIST_ENTRY {
+    id entry_id PK
+    id member_id FK
+    id session_id FK
+    datetime joined_at "queue order (A18)"
+    id added_by FK "staff"
+    text status "waiting, booked or withdrawn"
+    id booking_id FK "the seat given; empty while waiting"
+    datetime informed_at "when staff told the member"
+  }
   MEMBER_NOTE {
     id note_id PK
     id member_id FK
@@ -133,6 +147,10 @@ erDiagram
   STAFF ||--o{ BOOKING_AUDIT : makes
   MEMBER ||--o{ MEMBER_NOTE : has
   STAFF ||--o{ MEMBER_NOTE : writes
+  MEMBER ||--o{ WAITLIST_ENTRY : "waits as"
+  CLASS_SESSION ||--o{ WAITLIST_ENTRY : "is waited for in"
+  STAFF ||--o{ WAITLIST_ENTRY : adds
+  BOOKING |o--o| WAITLIST_ENTRY : "is given through"
 ```
 
 **The rules the model must make true** (enforced in the schema, not left to the application):
@@ -143,6 +161,9 @@ erDiagram
 5. A member has at most one membership starting on a given date, and a plan at most one price
    starting on a given date. Each version runs until the next one starts, so versions can't overlap.
 6. Bookings are cancelled, never deleted, so the booking history survives.
+7. *(The improvement, A16 to A18.)* A member waits at most once for the same session; a waitlist
+   entry is "booked" exactly when it names the booking it was given, and only then can it be
+   marked as told.
 
 **Which question each part answers:**
 
@@ -174,3 +195,7 @@ erDiagram
 | A13. Should the plan (or price) be copied onto each booking when it is made? | No. The plan at any date is read from the membership history. | The brief asks which plan a member was on, and the version table answers that. Copying it onto bookings was rejected: the brief doesn't ask the database to record payments, so there is no charge to store, and a second copy could disagree with the history. |
 | A14. Most imported records don't say who made them: members' starting plans, the plan prices and the existing notes. Only the three plan changes name a person. | One staff row for the migration ("Spreadsheet import", role system). Every imported record with no named person links to it. | "Who made it" stays mandatory, so every future change must name a real person, and the history says honestly where old records came from. Making the link optional was rejected: new changes could then be saved with no name. Crediting the owner was rejected: it would be a guess. |
 | A15. How does the database itself refuse a booking past capacity? A CHECK can only see its own row, and capacity lives on the session. | Every active booking holds a seat numbered 1 to capacity. A CHECK refuses a seat above capacity, and a partial unique index (course chapter 4) refuses two active bookings on one seat. The booking keeps a copy of the session's capacity so the CHECK can see it; a composite foreign key with ON UPDATE CASCADE keeps the copy equal to the session's capacity. | It uses constraints only, so every route into the database obeys it, and two people booking the last seat at once can't both succeed. The copy is a deliberate exception to 3NF: it depends on the session, not the booking, but the foreign key means it can never disagree. A trigger that counts bookings was rejected: it keeps strict 3NF, but it needs procedural code and a lock to be safe under concurrent bookings. |
+| A16. The improvement. A member turned away from a full class just gets "no" (booking 94: Esi Quaye), and the owner can't see demand beyond capacity. | A waitlist: when a booking is refused because the class is full, the member is asked and can join the session's waitlist. It is added in a new script (`sql/05-waitlist.sql`), so the core schema is not modified. Entries are never deleted; a member who changes their mind is withdrawn. | The member keeps a chance at the class, and a long waitlist shows the owner which classes need another session or more capacity. A separate script keeps the core schema closed to change. Recurring bookings and a dispute view were considered and left as next steps, to keep one improvement finished and tested. |
+| A17. When a seat opens, should the first member waiting be offered it or booked into it? | Booked automatically, in the same transaction that opens the seat, through the same INSERT that checks capacity: on a cancellation, and when staff fill the seats a capacity increase opens (`fillFreeSeats`). If the database refuses because the seat is already gone, only the hand-over is undone (a savepoint) and the cancellation still stands. The entry records `informed_at` once staff have told the member, who can then cancel. | The learner's decision: the seat is never left empty while someone waits, and it can't be given twice. Offering first was rejected: the seat would sit empty until the member replied. Sending the message itself (SMS or email) is outside the database; staff tell the member and record when. |
+| A18. In what order are waiting members booked? | Earliest `joined_at` first, skipping anyone who already holds a seat in that session. | First come, first served is the rule members expect and staff can explain. The waiting entry is locked while the seat is given, so two cancellations at once can't give one member two seats. |
+| A19. Can a member join the waitlist of a class that still has a free seat? | No. The waitlist INSERT adds the entry only while the session is full, checked in the same statement; otherwise it is refused with "book it instead". | Waiting for a class with a free seat would leave the member out while someone else books it. It is enforced in the data-access layer's INSERT, not by a database constraint: like capacity, it spans rows in two tables, and a trigger was rejected for the same reasons as in A15. Raw SQL that bypasses the Java layer could still add such an entry; the next cancellation or fill would then serve that member first. |

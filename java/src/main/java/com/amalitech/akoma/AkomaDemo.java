@@ -3,12 +3,15 @@ package com.amalitech.akoma;
 import com.amalitech.akoma.booking.Booking;
 import com.amalitech.akoma.booking.BookingDao;
 import com.amalitech.akoma.booking.BookingRequest;
+import com.amalitech.akoma.booking.BookingStatus;
 import com.amalitech.akoma.database.BusinessRuleException;
 import com.amalitech.akoma.database.DatabaseSettings;
 import com.amalitech.akoma.database.StudioLookup;
 import com.amalitech.akoma.member.Member;
 import com.amalitech.akoma.member.MemberDao;
 import com.amalitech.akoma.member.NewMember;
+import com.amalitech.akoma.waitlist.WaitlistDao;
+import com.amalitech.akoma.waitlist.WaitlistEntry;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,7 +33,7 @@ public final class AkomaDemo {
         try {
             DataSource dataSource = DatabaseSettings.fromEnvironment();
             new Walkthrough(new MemberDao(dataSource), new BookingDao(dataSource),
-                    new StudioLookup(dataSource)).run();
+                    new WaitlistDao(dataSource), new StudioLookup(dataSource)).run();
         } catch (BusinessRuleException | RuntimeException failure) {
             System.err.println("Demo stopped: " + failure.getMessage());
             System.exit(1);
@@ -38,17 +41,24 @@ public final class AkomaDemo {
     }
 
     /** The demo's steps, each printing what it did and what the database decided. */
-    private record Walkthrough(MemberDao members, BookingDao bookings, StudioLookup lookup) {
+    private record Walkthrough(MemberDao members, BookingDao bookings, WaitlistDao waitlist,
+            StudioLookup lookup) {
 
         void run() throws BusinessRuleException {
             long frontDesk = lookup.staffId(FRONT_DESK);
+            long strength = lookup.sessionId("Strength", FULL_STRENGTH_CLASS);
+            long esiQuaye = members.findByEmail(ESI_QUAYE_EMAIL).orElseThrow().memberId();
             Member kofi = signUpMemberWithQuoteInName();
             updatePhone(kofi);
             refuseDuplicateEmail();
-            refuseOverbooking(frontDesk);
+            BookingRequest esiWantsStrength = new BookingRequest(esiQuaye, strength, frontDesk);
+            refuseOverbooking(esiWantsStrength);
+            joinWaitlist(esiWantsStrength);
             bookCancelAndReinstate(kofi, frontDesk);
             refuseDeletingHistory(kofi);
             deleteMemberWithNoHistory();
+            handFreedSeatToWaitlist(strength, esiQuaye, frontDesk);
+            refuseWaitingForClassWithFreeSeat(esiQuaye, frontDesk);
         }
 
         private Member signUpMemberWithQuoteInName() throws BusinessRuleException {
@@ -81,30 +91,35 @@ public final class AkomaDemo {
             }
         }
 
-        private void refuseOverbooking(long frontDesk) {
-            long esiQuaye = members.findByEmail(ESI_QUAYE_EMAIL).orElseThrow().memberId();
-            long strength = lookup.sessionId("Strength", FULL_STRENGTH_CLASS);
+        private void refuseOverbooking(BookingRequest esiWantsStrength) {
             try {
-                bookings.book(new BookingRequest(esiQuaye, strength, frontDesk));
+                bookings.book(esiWantsStrength);
                 System.out.println("4. UNEXPECTED: a 9th booking in an 8-place class was accepted");
             } catch (BusinessRuleException refusal) {
                 System.out.println("4. " + refusal.getMessage());
             }
         }
 
+        /** In the real flow the member is asked first; here Esi says yes. */
+        private void joinWaitlist(BookingRequest esiWantsStrength) throws BusinessRuleException {
+            WaitlistEntry entry = waitlist.join(esiWantsStrength);
+            System.out.println("5. Esi Quaye was asked and joined the waitlist: entry "
+                    + entry.entryId() + ", " + entry.status());
+        }
+
         private void bookCancelAndReinstate(Member kofi, long frontDesk)
                 throws BusinessRuleException {
             long pilates = lookup.sessionId("Pilates", EMPTY_PILATES_CLASS);
             Booking booked = bookings.book(new BookingRequest(kofi.memberId(), pilates, frontDesk));
-            System.out.println("5. Booked: booking " + booked.bookingId() + ", seat "
+            System.out.println("6. Booked: booking " + booked.bookingId() + ", seat "
                     + booked.seatNo());
             bookings.cancel(booked.bookingId(), frontDesk);
             Booking storedAfterCancel = bookings.findById(booked.bookingId()).orElseThrow();
-            System.out.println("6. Cancelled, read back by ID: status "
+            System.out.println("7. Cancelled, read back by ID: status "
                     + storedAfterCancel.status() + ", seat " + storedAfterCancel.seatNo()
                     + " given back");
             Booking reinstated = bookings.reinstate(booked.bookingId(), frontDesk);
-            System.out.println("7. Reinstated: status " + reinstated.status() + ", seat "
+            System.out.println("8. Reinstated: status " + reinstated.status() + ", seat "
                     + reinstated.seatNo() + "; Kofi's bookings: "
                     + bookings.findByMember(kofi.memberId()).size());
         }
@@ -112,9 +127,9 @@ public final class AkomaDemo {
         private void refuseDeletingHistory(Member kofi) {
             try {
                 members.delete(kofi.memberId());
-                System.out.println("8. UNEXPECTED: a member with bookings was deleted");
+                System.out.println("9. UNEXPECTED: a member with bookings was deleted");
             } catch (BusinessRuleException refusal) {
-                System.out.println("8. " + refusal.getMessage());
+                System.out.println("9. " + refusal.getMessage());
             }
         }
 
@@ -124,8 +139,45 @@ public final class AkomaDemo {
             Member visitor = members.create(new NewMember("Trial Visitor", uniqueEmail, null,
                     LocalDate.now()));
             boolean deleted = members.delete(visitor.memberId());
-            System.out.println("9. Deleted member " + visitor.memberId()
+            System.out.println("10. Deleted member " + visitor.memberId()
                     + " (no bookings or plan history): " + deleted);
+        }
+
+        private void handFreedSeatToWaitlist(long strength, long esiQuaye, long frontDesk)
+                throws BusinessRuleException {
+            long kwame = members.findByEmail(KWAME_EMAIL).orElseThrow().memberId();
+            Booking kwameStrength = activeBooking(kwame, strength);
+            bookings.cancel(kwameStrength.bookingId(), frontDesk);
+            Booking esiStrength = activeBooking(esiQuaye, strength);
+            System.out.println("11. Kwame cancelled his Strength seat; Esi Quaye was booked"
+                    + " automatically: booking " + esiStrength.bookingId() + ", seat "
+                    + esiStrength.seatNo());
+            for (WaitlistEntry toInform : waitlist.findToInform()) {
+                waitlist.markInformed(toInform.entryId());
+                System.out.println("12. Front desk told member " + toInform.memberId()
+                        + " about booking " + toInform.bookingId() + " and marked them informed");
+            }
+        }
+
+        private void refuseWaitingForClassWithFreeSeat(long esiQuaye, long frontDesk) {
+            long pilates = lookup.sessionId("Pilates", EMPTY_PILATES_CLASS);
+            try {
+                waitlist.join(new BookingRequest(esiQuaye, pilates, frontDesk));
+                System.out.println("13. UNEXPECTED: joined the waitlist of a class with a free"
+                        + " seat");
+            } catch (BusinessRuleException refusal) {
+                System.out.println("13. " + refusal.getMessage());
+            }
+        }
+
+        private Booking activeBooking(long memberId, long sessionId) {
+            return bookings.findByMember(memberId).stream()
+                    .filter(booking -> booking.sessionId() == sessionId)
+                    .filter(booking -> booking.status() == BookingStatus.BOOKED)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Member " + memberId
+                            + " holds no seat in session " + sessionId
+                            + "; rebuild the database with 01, 02 and 05 first"));
         }
     }
 }

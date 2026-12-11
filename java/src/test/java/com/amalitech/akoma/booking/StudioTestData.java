@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 
 /** Creates fresh members and far-future sessions so each test starts from a known state. */
-final class StudioTestData {
+public final class StudioTestData {
 
     private static final LocalDateTime FIRST_TEST_SESSION = LocalDateTime.of(2030, 1, 1, 6, 0);
     private static final AtomicInteger SESSIONS_CREATED = new AtomicInteger();
@@ -26,6 +26,8 @@ final class StudioTestData {
             FROM class_type ct, staff s
             WHERE ct.name = 'Yoga' AND s.full_name = 'Comfort A.'
             RETURNING session_id""";
+    private static final String RAISE_CAPACITY =
+            "UPDATE class_session SET capacity = ? WHERE session_id = ?";
     private static final String COUNT_AUDIT = """
             SELECT count(*) FROM booking_audit
             WHERE booking_id = ? AND operation = ? AND changed_by = ?""";
@@ -33,18 +35,18 @@ final class StudioTestData {
     private final DataSource dataSource;
     private final MemberDao members;
 
-    StudioTestData(DataSource dataSource) {
+    public StudioTestData(DataSource dataSource) {
         this.dataSource = dataSource;
         this.members = new MemberDao(dataSource);
     }
 
-    Member newMember(String fullName) throws BusinessRuleException {
+    public Member newMember(String fullName) throws BusinessRuleException {
         String uniqueEmail = "test." + UUID.randomUUID() + "@example.com";
         return members.create(new NewMember(fullName, uniqueEmail, null, LocalDate.now()));
     }
 
     /** Each session starts a minute after the last, so the trainer is never double-booked. */
-    long newSession(int capacity) throws SQLException {
+    public long newSession(int capacity) throws SQLException {
         LocalDateTime startsAt = FIRST_TEST_SESSION.plusMinutes(
                 SESSIONS_CREATED.incrementAndGet() + System.currentTimeMillis() % 1_000_000);
         try (Connection connection = dataSource.getConnection();
@@ -58,7 +60,17 @@ final class StudioTestData {
         }
     }
 
-    long auditRows(long bookingId, String operation, long staffId) throws SQLException {
+    /** What the owner does in the database when a class can take more people. */
+    public void raiseCapacity(long sessionId, int newCapacity) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement(RAISE_CAPACITY)) {
+            update.setInt(1, newCapacity);
+            update.setLong(2, sessionId);
+            update.executeUpdate();
+        }
+    }
+
+    public long auditRows(long bookingId, String operation, long staffId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement count = connection.prepareStatement(COUNT_AUDIT)) {
             count.setLong(1, bookingId);
