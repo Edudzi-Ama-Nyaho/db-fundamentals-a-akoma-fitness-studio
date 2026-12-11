@@ -1,0 +1,12 @@
+Java demo (AkomaDemo, run from IntelliJ, 2026-12-11) against PostgreSQL 18 with sql/01-schema.sql and sql/02-seed.sql loaded
+1. Created member 37, name read back as: Kofi O'Brien'; DROP TABLE member; --
+   The quote and the SQL inside the name were stored as text; the member table is still there.
+2. Updated phone: true, now 0249999999
+3. Signing up KWAME.O@EXAMPLE.COM was refused: another member already uses this email, whatever the capitals
+4. Booking member 4 into session 18 was refused: the class is full, so every seat is taken
+5. Booked: booking 119, seat 4
+6. Cancelled, read back by ID: status CANCELLED, seat null given back
+7. Reinstated: status BOOKED, seat 4; Kofi's bookings: 1
+8. Deleting member 37 was refused: bookings or plan history still depend on it, and history is never lost
+9. Deleted member 39 (no bookings or plan history): true
+Process finished with exit code 0
