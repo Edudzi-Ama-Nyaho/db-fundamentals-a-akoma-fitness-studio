@@ -1,8 +1,8 @@
-mvn clean test (run from IntelliJ's Maven panel, 2026-12-11 07:50 UTC)
-JDK 25 compiling for release 21; PostgreSQL 18 with sql/01-schema.sql and sql/02-seed.sql loaded
+mvn clean test (run from IntelliJ's Maven panel, 2026-12-11 09:03 UTC)
+JDK 25 compiling for release 21; PostgreSQL 18 built with sql/01, 02 and 05
 
 [INFO] --- compiler:3.13.0:compile (default-compile) @ akoma-data-access ---
-[INFO] Compiling 13 source files with javac [debug release 21] to target\classes
+[INFO] Compiling 16 source files with javac [debug release 21] to target\classes
 [INFO] --- compiler:3.13.0:testCompile (default-testCompile) @ akoma-data-access ---
 [INFO] Compiling 3 source files with javac [debug release 21] to target\test-classes
 [INFO] --- surefire:3.5.2:test (default-test) @ akoma-data-access ---
@@ -10,13 +10,13 @@ JDK 25 compiling for release 21; PostgreSQL 18 with sql/01-schema.sql and sql/02
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
 [INFO] Running com.amalitech.akoma.booking.BookingDaoTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.393 s -- in com.amalitech.akoma.booking.BookingDaoTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.178 s -- in com.amalitech.akoma.booking.BookingDaoTest
 [INFO] Running com.amalitech.akoma.member.MemberDaoTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.587 s -- in com.amalitech.akoma.member.MemberDaoTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.347 s -- in com.amalitech.akoma.member.MemberDaoTest
 [INFO]
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
 [INFO]
 [INFO] BUILD SUCCESS
-[INFO] Total time:  6.110 s
+[INFO] Total time:  22.351 s
