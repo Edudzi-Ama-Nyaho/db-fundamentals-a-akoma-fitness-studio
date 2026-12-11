@@ -12,8 +12,8 @@ the design schema.
 | `02-find-overbooked-session.sql` | The two queries that find the session booked past its capacity, and its bookings |
 | `02-overbooked-session.csv` | The Strength session on 2025-02-07 with Priscilla O.: capacity 8, 9 bookings |
 | `02-overbooked-session-bookings.csv` | Its nine bookings (IDs 86 to 94); booking 94 is the ninth, the one that overfilled it |
-| `03-java-demo-output.txt` | The Java demo on a freshly built database: a name with a quote stored as text; the duplicate email, the 9th Strength booking and deleting a member with history all refused; Esi Quaye joins the waitlist and is booked automatically when Kwame cancels |
-| `04-java-test-output.txt` | `mvn clean test`: 5 tests against the real database, 0 failures |
+| `03-java-demo-output.txt` | The Java demo on a freshly built database: a name with a quote stored as text; the duplicate email, the 9th Strength booking and deleting a member with history all refused; Esi Quaye joins the waitlist and is booked automatically when Kwame cancels; joining the waitlist of a class with a free seat refused |
+| `04-java-test-output.txt` | `mvn clean test`: 7 tests against the real database, 0 failures |
 
 "The ninth booking" assumes booking IDs rise in booking order, because the export records no
 booking time (see A3 in `MODEL.md`).
