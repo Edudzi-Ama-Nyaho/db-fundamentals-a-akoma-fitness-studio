@@ -16,7 +16,7 @@ public final class DatabaseSettings {
     private DatabaseSettings() {
     }
 
-    /** The password has no default: it is never written in code or committed (hygiene §1). */
+    /** The password has no default, so it is never written in the code or committed to Git. */
     public static DataSource fromEnvironment() {
         String password = System.getenv(PASSWORD_VARIABLE);
         if (password == null || password.isBlank()) {

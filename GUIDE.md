@@ -98,21 +98,23 @@ Owusu's Strength seat, so a second run stops there until the database is rebuilt
    AKOMA_DB_PASSWORD=yourpassword
    ```
 
-   The connection otherwise defaults to `jdbc:postgresql://localhost:5432/akomafitnessdb?currentSchema=akoma`
-   as user `postgres`; set `AKOMA_DB_URL` or `AKOMA_DB_USER` to change them. The password has no
-   default and is never stored in the code.
+   The connection otherwise defaults to user `postgres` and the URL
+   `jdbc:postgresql://localhost:5432/akomafitnessdb?currentSchema=akoma`; set `AKOMA_DB_URL` or
+   `AKOMA_DB_USER` to change them. The password has no default and is never stored in the code.
 4. Run it. You should see 13 numbered steps and `Process finished with exit code 0`; steps 3, 4,
    9 and 13 say "was refused", and step 11 says Esi Quaye "was booked automatically". A full run is
    saved in `evidence/03-java-demo-output.txt`.
 
 ## Run the tests
 
-The 7 tests run against the real database, so build it first (steps 2.1 to 2.3).
+Nine tests run against the real database, so build it first (steps 2.1 to 2.3); two need no
+database. Each database test deletes every row it created when it finishes, so the seeded data is
+left exactly as it was.
 
 1. In IntelliJ: **Settings → Build, Execution, Deployment → Build Tools → Maven → Runner →
    Environment variables**, add `AKOMA_DB_PASSWORD=yourpassword`.
 2. In the Maven tab: **akoma-data-access → Lifecycle**, run **clean**, then **test**.
-3. Passing looks like `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0` and `BUILD SUCCESS`
+3. Passing looks like `Tests run: 11, Failures: 0, Errors: 0, Skipped: 0` and `BUILD SUCCESS`
    (saved in `evidence/04-java-test-output.txt`).
 
 | Test | What it proves |
@@ -124,9 +126,13 @@ The 7 tests run against the real database, so build it first (steps 2.1 to 2.3).
 | `BookingDaoTest.fillingFreeSeatsBooksTheMembersWaitingAfterCapacityIsRaised` | Seats opened by a capacity increase go to the members waiting |
 | `MemberDaoTest.nameWithQuoteAndSqlIsStoredAndReadBackUnchanged` | A name containing a quote and SQL can't break or change a query |
 | `WaitlistDaoTest.joiningTheWaitlistOfAClassWithAFreeSeatIsRefused` | Only a full class has a waitlist |
+| `WaitlistDaoTest.withdrawingAWaitingMemberMarksTheEntryWithdrawn` | A member who no longer wants the place is withdrawn, not deleted |
+| `WaitlistDaoTest.markingAMemberStillWaitingAsInformedIsRefused` | Staff can only record telling a member about a seat they were given |
+| `SqlRefusalsTest.seatTakenAtTheSameMomentAsksTheMemberToTryAgain` | Two bookings racing for one seat: the loser is told to try again (no database needed) |
+| `SqlRefusalsTest.aFailureThatBreaksNoKnownRuleIsNotTreatedAsARefusal` | A real fault, such as a lost connection, is never passed off as a business rule (no database needed) |
 
-The tests and the demo add rows each time they run (test sessions are dated 2030, so the five
-answers don't change). Rebuild with steps 2.1 to 2.3 to reset.
+The demo adds rows each time it runs; rebuild with steps 2.1 to 2.3 to reset. The tests clean
+up after themselves, and their sessions are dated 2030, well away from the February 2025 data.
 
 ## The Java layer
 
@@ -135,8 +141,8 @@ answers don't change). Rebuild with steps 2.1 to 2.3 to reset.
 | `com.amalitech.akoma.member` | `Member`, `NewMember`, `MemberDao` | Create, read, update and delete members |
 | `com.amalitech.akoma.booking` | `Booking`, `BookingStatus`, `BookingRequest`, `BookingDao` | Book, read, cancel and reinstate bookings, each change audited in the same transaction |
 | `com.amalitech.akoma.waitlist` | `WaitlistEntry`, `WaitlistStatus`, `WaitlistDao` | Join, withdraw and inform members on a class's waitlist |
-| `com.amalitech.akoma.database` | `DatabaseSettings`, `SqlRefusals`, `StudioLookup`, `BusinessRuleException`, `DataAccessException` | Connection settings, turning database refusals into plain-language business errors, finding IDs by name |
-| `com.amalitech.akoma` | `AkomaDemo` | The runnable walkthrough |
+| `com.amalitech.akoma.database` | `DatabaseSettings`, `SqlRefusals`, `BusinessRuleException`, `DataAccessException` | Connection settings, and turning database refusals into plain-language business errors (read from the constraint's name, not the message wording) |
+| `com.amalitech.akoma` | `AkomaDemo`, `StudioLookup` | The runnable walkthrough, and finding staff and session IDs by name so it needs no hard-coded IDs |
 
 Every query is a fixed text with `?` placeholders, and input is passed separately, so it can never
 become part of the SQL. Every connection, statement and result is closed by try-with-resources,
@@ -179,9 +185,9 @@ report it in plain words, add its constraint name to `SqlRefusals`.
   class (Esi Quaye) can't be stored and was left out of the seed. What to do about it (for example
   offering Esi another session) is the owner's decision, not the database's.
 - **Assumptions in the seed** (see the top of `sql/02-seed.sql`): booking IDs are taken to show
-  booking order and `booked_at` is the session's start (A3); imported members join, and prices
-  start, on 2025-01-01 (A5); records with no named author are credited to a "Spreadsheet import"
-  staff row (A14).
+  booking order and `booked_at` is the session's start (MODEL.md A3); imported members join, and
+  prices start, on 2025-01-01 (MODEL.md A5); records with no named author are credited to a
+  "Spreadsheet import" staff row (MODEL.md A14).
 - **A trainer double-booking** is refused only for two sessions starting at the same time; the
   data has no session lengths, so overlapping sessions that start at different times aren't
   caught.
@@ -189,11 +195,17 @@ report it in plain words, add its constraint name to `SqlRefusals`.
   the two-entity layer.
 - **Waitlist:** no message is actually sent (`informed_at` records when staff told the member);
   "only a full class has a waitlist" is enforced by the Java layer's INSERT, not a database
-  constraint (A19); after raising a capacity, staff call `BookingDao.fillFreeSeats`.
+  constraint (MODEL.md A19); after raising a capacity, staff call `BookingDao.fillFreeSeats`.
 - **Two people booking the same last seat at the same moment:** one succeeds and the other is
   refused with "try again"; it isn't retried automatically.
 - **IDs can skip numbers:** a refused insert still uses up an ID. IDs are unique, not consecutive.
-- **Tests:** 7 tests cover the business rules through Java; the AmaliTech standard's 100% coverage
-  (§9) wasn't the target in the time available, and there's no CI pipeline running them on push.
+- **Tests:** 11 tests cover the business rules through Java; the AmaliTech standard's 100%
+  coverage (§9) wasn't the target in the time available. The database tests need the live,
+  seeded database (a disposable database per run, for example with Testcontainers, would remove
+  that step), and there's no CI pipeline running them on push.
+- **Where the seat hand-over lives:** giving a freed seat to the first member waiting is in
+  `BookingDao`, not the `waitlist` package, because it must run inside the cancellation's
+  transaction and through the booking INSERT that checks capacity. Moving it would make the
+  booking and waitlist packages depend on each other.
 - **Improvements considered:** recurring (standing) bookings, a dispute view showing each booking
   with the plan and price in force and its audit trail, and sending the waitlist message.

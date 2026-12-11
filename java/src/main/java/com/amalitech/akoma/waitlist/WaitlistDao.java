@@ -21,7 +21,7 @@ import javax.sql.DataSource;
 public class WaitlistDao {
 
     // Adds the entry only while the session is full, in the same statement that checks it, so a
-    // member is never left waiting for a class that has a free seat (A19).
+    // member is never left waiting for a class that has a free seat.
     private static final String INSERT_ENTRY = """
             INSERT INTO waitlist_entry (member_id, session_id, added_by)
             SELECT ?, cs.session_id, ?
@@ -81,7 +81,10 @@ public class WaitlistDao {
                 NOT_IN_STATE, statement -> statement.setLong(1, entryId));
     }
 
-    /** Members given a seat from the waitlist whom staff haven't told yet, oldest first. */
+    /**
+     * The front desk's list across the whole studio: members given a seat from any waitlist whom
+     * staff haven't told yet, oldest first.
+     */
     public List<WaitlistEntry> findToInform() {
         String attempt = "Reading the members to inform";
         try (Connection connection = dataSource.getConnection();

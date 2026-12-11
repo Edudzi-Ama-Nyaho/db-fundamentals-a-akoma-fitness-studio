@@ -1,5 +1,6 @@
-package com.amalitech.akoma.database;
+package com.amalitech.akoma;
 
+import com.amalitech.akoma.database.DataAccessException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,7 +9,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import javax.sql.DataSource;
 
-/** Finds the IDs of existing staff and class sessions, so the demo needs no hard-coded IDs. */
+/** Finds staff and session IDs by name and start time, so the demo has no hard-coded IDs. */
 public class StudioLookup {
 
     private static final String STAFF_BY_NAME =

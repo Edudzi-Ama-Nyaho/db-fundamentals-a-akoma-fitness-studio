@@ -1,6 +1,6 @@
--- Answers to the five questions in BUSINESS_QUESTIONS.md. Run after 01-schema.sql and
--- 02-seed.sql. "Today" is 2025-02-28 and "last month" is February 2025 (BUSINESS_QUESTIONS.md).
--- Only active bookings count as activity: a cancelled booking means the member didn't come (A10).
+-- Answers to the five questions in BUSINESS_QUESTIONS.md. Run after 01-schema.sql and 02-seed.sql.
+-- "Today" is 2025-02-28 and "last month" is February 2025 (BUSINESS_QUESTIONS.md). Only active
+-- bookings count as activity: a cancelled booking means the member didn't come (MODEL.md A10).
 SET search_path TO akoma;
 
 -- Q1. How full was each February session: bookings against capacity, including empty sessions.
@@ -35,8 +35,8 @@ GROUP BY trainer.staff_id, trainer.full_name
 ORDER BY booking_rank, trainer.full_name;
 
 -- Q3. Members who have quietly stopped coming: no booking for a session in the last 30 days
--- (2025-01-29 to 2025-02-28, A10), including members who never booked. Members who joined
--- inside the window haven't had 30 days yet, so they don't count as stopped (A5).
+-- (2025-01-29 to 2025-02-28, MODEL.md A10), including members who never booked. Members who joined
+-- inside the window haven't had 30 days yet, so they don't count as stopped (MODEL.md A5).
 -- The LEFT JOIN finds a booking in the window; WHERE keeps the members who have none.
 SELECT m.full_name,
        m.email,
@@ -56,8 +56,8 @@ WHERE b.booking_id IS NULL
   AND m.joined_on <= DATE '2025-02-28' - 30
 ORDER BY last_session NULLS FIRST, m.full_name;
 
--- Q4. Every booking Kwame Owusu has made, with the class, the time and the plan he was on when
--- he made it: the latest membership starting on or before the booking date (chapter 8, A9).
+-- Q4. Every booking Kwame Owusu has made, with the class, the time and the plan he was on when he
+-- made it: the latest membership starting on or before the booking date (chapter 8, MODEL.md A9).
 SELECT b.booking_id,
        ct.name           AS class_type,
        cs.starts_at,

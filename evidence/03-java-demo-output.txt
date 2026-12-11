@@ -1,16 +1,21 @@
-Java demo (AkomaDemo, run from IntelliJ, 2026-12-11) against PostgreSQL 18, freshly built with sql/01, 02 and 05
-1. Created member 14, name read back as: Kofi O'Brien'; DROP TABLE member; --
+Java demo (AkomaDemo, run from IntelliJ, 2026-12-11) against PostgreSQL 18, built with sql/01, 02 and
+05 and checked with 03 and 06. It ran after mvn clean test, so the new IDs are higher than on a
+fresh build: the checks and the tests use up sequence numbers even though they leave no rows.
+IntelliJ's launcher lines (the java command and an attach message from its agent) are left out.
+
+1. Created member 31, name read back as: Kofi O'Brien'; DROP TABLE member; --
    The quote and the SQL inside the name were stored as text; the member table is still there.
 2. Updated phone: true, now 0249999999
 3. Signing up KWAME.O@EXAMPLE.COM was refused: another member already uses this email, whatever the capitals
 4. Booking member 4 into session 18 was refused: the class is full, so every seat is taken
-5. Esi Quaye was asked and joined the waitlist: entry 1, WAITING
-6. Booked: booking 97, seat 1
+5. Esi Quaye was asked and joined the waitlist: entry 10, WAITING
+6. Booked: booking 112, seat 1
 7. Cancelled, read back by ID: status CANCELLED, seat null given back
 8. Reinstated: status BOOKED, seat 1; Kofi's bookings: 1
-9. Deleting member 14 was refused: bookings or plan history still depend on it, and history is never lost
-10. Deleted member 16 (no bookings or plan history): true
-11. Kwame cancelled his Strength seat; Esi Quaye was booked automatically: booking 98, seat 2
-12. Front desk told member 4 about booking 98 and marked them informed
+9. Deleting member 31 was refused: bookings or plan history still depend on it, and history is never lost
+10. Deleted member 33 (no bookings or plan history): true
+11. Kwame cancelled his Strength seat; Esi Quaye was booked automatically: booking 113, seat 2
+12. Front desk told member 4 about booking 113 and marked them informed
 13. Putting member 4 on the waitlist for session 10 was refused: the session has a free seat to book instead, or doesn't exist
+
 Process finished with exit code 0

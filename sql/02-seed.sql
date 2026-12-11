@@ -1,11 +1,11 @@
--- Seed data for the Akoma schema, generated from the CSV exports in data/.
--- Cleaning applied (see MODEL.md): Kwame Owusu's two email spellings are one member (A4);
--- his duplicate booking 95 is dropped (A6); booking 94 is left out because it overfills
--- the Strength session on 2025-02-07 (sql/03-rule-checks.sql shows the database refusing it).
--- Imported records with no named author link to the "Spreadsheet import" staff row (A14).
--- Imported members join, and plan prices start, on 2025-01-01, before the earliest record (A5).
--- Imported bookings keep their export IDs; booked_at is the session start, as the export has no
--- booking time (A3). Rows marked "edge case" are added so questions 1 and 3 have cases to show.
+-- Seed data for the Akoma schema, generated from the CSV exports in data/. Cleaning applied (see
+-- MODEL.md): Kwame Owusu's two email spellings are one member (MODEL.md A4); his duplicate booking
+-- 95 is dropped (MODEL.md A6); booking 94 is left out because it overfills the Strength session on
+-- 2025-02-07 (sql/03-rule-checks.sql shows the database refusing it). Imported records with no
+-- named author link to the "Spreadsheet import" staff row (MODEL.md A14). Imported members join,
+-- and plan prices start, on 2025-01-01, before the earliest record (MODEL.md A5). Imported bookings
+-- keep their export IDs; booked_at is the session start, as the export has no booking time
+-- (MODEL.md A3). Rows marked "edge case" are added so questions 1 and 3 have cases to show.
 SET search_path TO akoma;
 
 INSERT INTO staff (full_name, role) VALUES
@@ -17,7 +17,7 @@ INSERT INTO staff (full_name, role) VALUES
     ('Priscilla O.', 'trainer');
 
 -- Edge cases for question 3: Adwoa Badu joined over 30 days ago and never booked;
--- Kwesi Appiah joined 8 days ago and has not booked yet (A5).
+-- Kwesi Appiah joined 8 days ago and has not booked yet (MODEL.md A5).
 INSERT INTO member (full_name, email, phone, joined_on) VALUES
     ('Ama Darko', 'ama.d@example.com', '0244332211', DATE '2025-01-01'),
     ('Kwame Owusu', 'kwame.o@example.com', '0201234567', DATE '2025-01-01'),
@@ -131,7 +131,7 @@ FROM (VALUES
 JOIN class_type ct ON ct.name = v.class_type
 JOIN staff s ON s.full_name = v.trainer;
 
--- Seats are numbered per session in export order (A15).
+-- Seats are numbered per session in export order (MODEL.md A15).
 INSERT INTO booking (booking_id, member_id, session_id, session_capacity, seat_no, booked_at,
                      status)
 OVERRIDING SYSTEM VALUE

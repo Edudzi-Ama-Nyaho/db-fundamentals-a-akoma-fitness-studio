@@ -18,13 +18,16 @@ classes. It replaces spreadsheets that let classes be overbooked and lost a memb
 
 You need PostgreSQL 18 (with pgAdmin) and a JDK 21 or newer; the Java runs from IntelliJ.
 
-1. In pgAdmin, create a database called `akomafitnessdb` and run, in order:
-   `sql/01-schema.sql`, `sql/02-seed.sql`, `sql/05-waitlist.sql`.
-2. Run `sql/03-rule-checks.sql` and `sql/06-waitlist-checks.sql`: every attempt to break a rule
-   prints "Refused", then "Unchanged".
-3. In IntelliJ, open `java/pom.xml` as a Maven project and set the environment variable
+1. In pgAdmin, create a database called `akomafitnessdb`, then run these files in this order:
+   1. `sql/01-schema.sql` (builds the tables)
+   2. `sql/02-seed.sql` (loads the sample data)
+   3. `sql/05-waitlist.sql` (adds the waitlist)
+   4. `sql/03-rule-checks.sql` and `sql/06-waitlist-checks.sql` (each attempt to break a rule
+      prints "Refused", then "Unchanged")
+2. In IntelliJ, open `java/pom.xml` as a Maven project and set the environment variable
    `AKOMA_DB_PASSWORD` to your PostgreSQL password.
-4. Run `AkomaDemo` (13 steps), and `mvn clean test` from the Maven tab (7 tests pass).
+3. Run `AkomaDemo`, then `mvn clean test` from the Maven tab. `GUIDE.md` lists the output to
+   expect from each.
 
 Step-by-step instructions and the expected output of each step are in [`GUIDE.md`](GUIDE.md).
 
