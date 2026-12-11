@@ -18,4 +18,4 @@ IntelliJ's launcher lines (the java command and an attach message from its agent
 12. Front desk told member 4 about booking 113 and marked them informed
 13. Putting member 4 on the waitlist for session 10 was refused: the session has a free seat to book instead, or doesn't exist
 
-Process finished with exit code 0
+Process finished with exit code 0 
