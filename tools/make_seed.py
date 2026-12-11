@@ -103,8 +103,8 @@ w('INSERT INTO class_type (name) VALUES')
 w(',\n'.join(f'    ({q(t)})' for t in types) + ';')
 w('')
 w('-- Edge case for question 1: the Pilates session on 2025-02-26 at 12:00 has no bookings.')
-w('INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity, delivery_mode)')
-w("SELECT ct.class_type_id, s.staff_id, v.starts_at, v.capacity, 'in_person'")
+w('INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)')
+w('SELECT ct.class_type_id, s.staff_id, v.starts_at, v.capacity')
 w('FROM (VALUES')
 sv = [f"    ({q(n)}, {q(t)}, TIMESTAMP {q(d)}, {c})" for d, n, t, c in sessions]
 sv.append("    ('Pilates', 'Comfort A.', TIMESTAMP '2025-02-26 12:00', 8)"

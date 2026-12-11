@@ -57,16 +57,14 @@ CREATE TABLE class_type (
     name           text NOT NULL UNIQUE CHECK (btrim(name) <> '')
 );
 
--- Capacity lives on the session (A7); a virtual session is a new delivery_mode value (A11).
--- A trainer can't lead two sessions starting at the same time (A1).
+-- Capacity lives on the session (A7). A trainer can't lead two sessions starting at the same
+-- time (A1). Virtual classes, when they launch, add a new table keyed by session_id (A11).
 CREATE TABLE class_session (
     session_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     class_type_id  bigint NOT NULL REFERENCES class_type ON DELETE RESTRICT,
     trainer_id     bigint NOT NULL REFERENCES staff ON DELETE RESTRICT,
     starts_at      timestamp NOT NULL,
     capacity       integer NOT NULL CHECK (capacity > 0),
-    delivery_mode  text NOT NULL DEFAULT 'in_person'
-                   CHECK (delivery_mode IN ('in_person', 'virtual')),
     UNIQUE (trainer_id, starts_at),
     UNIQUE (session_id, capacity)
 );

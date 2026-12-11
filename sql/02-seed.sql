@@ -103,8 +103,8 @@ INSERT INTO class_type (name) VALUES
     ('Yoga');
 
 -- Edge case for question 1: the Pilates session on 2025-02-26 at 12:00 has no bookings.
-INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity, delivery_mode)
-SELECT ct.class_type_id, s.staff_id, v.starts_at, v.capacity, 'in_person'
+INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)
+SELECT ct.class_type_id, s.staff_id, v.starts_at, v.capacity
 FROM (VALUES
     ('Yoga', 'Comfort A.', TIMESTAMP '2025-01-20 07:00', 12),
     ('HIIT', 'Daniel K.', TIMESTAMP '2025-02-03 07:00', 10),
