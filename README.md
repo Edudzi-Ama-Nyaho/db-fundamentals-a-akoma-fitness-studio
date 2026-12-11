@@ -26,8 +26,9 @@ You need PostgreSQL 18 (with pgAdmin) and a JDK 21 or newer; the Java runs from 
       prints "Refused", then "Unchanged")
 2. In IntelliJ, open `java/pom.xml` as a Maven project and set the environment variable
    `AKOMA_DB_PASSWORD` to your PostgreSQL password.
-3. Run `AkomaDemo`, then `mvn clean test` from the Maven tab. `GUIDE.md` lists the output to
-   expect from each.
+3. Run `AkomaDemo`: 13 numbered steps and exit code 0. Then run `mvn clean test` from the Maven
+   tab: `Tests run: 11, Failures: 0`. `GUIDE.md` shows the full output and which test proves
+   which rule.
 
 Step-by-step instructions and the expected output of each step are in [`GUIDE.md`](GUIDE.md).
 
