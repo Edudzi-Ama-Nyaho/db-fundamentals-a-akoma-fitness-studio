@@ -84,6 +84,11 @@ like that risks the update anomaly. Here it can't drift: the composite foreign k
 below the seats already taken. The rejected alternative, a trigger that counts bookings, keeps
 strict 3NF but needs procedural code and a lock to stay correct when two people book at once.
 
+**Its cost.** Each booking finds the lowest free seat by listing the numbers 1 to capacity
+(`generate_series`) and skipping the taken ones. That is a few dozen rows at a studio's class
+sizes, so it costs nothing noticeable; for venues with thousands of seats per session, a table of
+free seats would be the better design.
+
 ## 4. How the schema takes on virtual classes without a rebuild (A11)
 
 Nothing is built for virtual classes yet (YAGNI). When the studio launches them:

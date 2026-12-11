@@ -4,7 +4,8 @@ DROP SCHEMA IF EXISTS akoma CASCADE;
 CREATE SCHEMA akoma;
 SET search_path TO akoma;
 
--- Everyone who leads a class or changes a record. One person is one row, whatever their job (A8).
+-- Everyone who leads a class or changes a record. One person is one row, whatever their job
+-- (MODEL.md A8).
 CREATE TABLE staff (
     staff_id   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name  text NOT NULL CHECK (btrim(full_name) <> ''),
@@ -19,7 +20,8 @@ CREATE TABLE member (
     joined_on  date NOT NULL
 );
 
--- Two members can't share an email, whatever the capitals (A4: Kwame Owusu's two spellings).
+-- Two members can't share an email, whatever the capitals (MODEL.md A4: Kwame Owusu's two
+-- spellings).
 CREATE UNIQUE INDEX member_email_unique ON member (lower(email));
 
 CREATE TABLE plan (
@@ -40,7 +42,7 @@ CREATE TABLE plan_price (
     UNIQUE (plan_id, valid_from)
 );
 
--- One row per plan a member has been on, from the date it took effect (chapter 8, A9).
+-- One row per plan a member has been on, from the date it took effect (chapter 8, MODEL.md A9).
 -- Members, plans and recorders can't be deleted while this history refers to them.
 CREATE TABLE membership (
     membership_id  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -57,8 +59,9 @@ CREATE TABLE class_type (
     name           text NOT NULL UNIQUE CHECK (btrim(name) <> '')
 );
 
--- Capacity lives on the session (A7). A trainer can't lead two sessions starting at the same
--- time (A1). Virtual classes, when they launch, add a new table keyed by session_id (A11).
+-- Capacity lives on the session (MODEL.md A7). A trainer can't lead two sessions starting at the
+-- same time (MODEL.md A1). Virtual classes, when they launch, add a new table keyed by session_id
+-- (MODEL.md A11).
 CREATE TABLE class_session (
     session_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     class_type_id  bigint NOT NULL REFERENCES class_type ON DELETE RESTRICT,
@@ -99,7 +102,8 @@ CREATE TABLE booking (
 CREATE UNIQUE INDEX one_active_booking_per_seat
     ON booking (session_id, seat_no) WHERE status = 'booked';
 
--- A member holds at most one active booking per session (A6); a cancelled one can be rebooked.
+-- A member holds at most one active booking per session (MODEL.md A6); a cancelled one can be
+-- rebooked.
 CREATE UNIQUE INDEX one_active_booking_per_member
     ON booking (member_id, session_id) WHERE status = 'booked';
 
@@ -116,7 +120,7 @@ CREATE TABLE booking_audit (
 );
 
 -- Notes are about one member and mean nothing without them, so they go if the member is
--- deleted: private health details shouldn't outlive the member record (A12).
+-- deleted: private health details shouldn't outlive the member record (MODEL.md A12).
 CREATE TABLE member_note (
     note_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     member_id   bigint NOT NULL REFERENCES member ON DELETE CASCADE,

@@ -2,8 +2,8 @@
 -- Added as a new script, so the core schema in 01 is not modified (open/closed, MODEL.md A16).
 SET search_path TO akoma;
 
--- One row is one member waiting for one session. Rows are never deleted: a member who no
--- longer wants the place is withdrawn, so the studio keeps the history of who waited (A16).
+-- One row is one member waiting for one session. Rows are never deleted: a member who no longer
+-- wants the place is withdrawn, so the studio keeps the history of who waited (MODEL.md A16).
 CREATE TABLE waitlist_entry (
     entry_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     member_id    bigint NOT NULL REFERENCES member ON DELETE RESTRICT,
@@ -14,9 +14,10 @@ CREATE TABLE waitlist_entry (
                  CHECK (status IN ('waiting', 'booked', 'withdrawn')),
     booking_id   bigint UNIQUE REFERENCES booking ON DELETE RESTRICT,
     informed_at  timestamp,
-    -- A booked entry always names the booking it was given, and only a booked entry does (A17).
+    -- A booked entry always names the booking it was given, and only a booked entry does (MODEL.md
+    -- A17).
     CONSTRAINT booked_entry_has_booking CHECK ((status = 'booked') = (booking_id IS NOT NULL)),
-    -- Staff can only have told a member about a seat they were actually given (A17).
+    -- Staff can only have told a member about a seat they were actually given (MODEL.md A17).
     CONSTRAINT informed_only_when_booked CHECK (informed_at IS NULL OR status = 'booked')
 );
 

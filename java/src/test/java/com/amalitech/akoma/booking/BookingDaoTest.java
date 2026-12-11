@@ -4,17 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.amalitech.akoma.StudioLookup;
 import com.amalitech.akoma.database.BusinessRuleException;
 import com.amalitech.akoma.database.DatabaseSettings;
-import com.amalitech.akoma.database.StudioLookup;
 import com.amalitech.akoma.member.Member;
+import com.amalitech.akoma.testsupport.StudioTestData;
 import com.amalitech.akoma.waitlist.WaitlistDao;
 import java.sql.SQLException;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Runs against the real studio database; needs AKOMA_DB_PASSWORD and the seeded schema. */
+/** Runs against the real studio database; needs AKOMA_DB_PASSWORD and 01, 02 and 05 loaded. */
 class BookingDaoTest {
 
     private BookingDao bookings;
@@ -29,6 +31,11 @@ class BookingDaoTest {
         waitlist = new WaitlistDao(dataSource);
         testData = new StudioTestData(dataSource);
         frontDesk = new StudioLookup(dataSource).staffId("Esi (front desk)");
+    }
+
+    @AfterEach
+    void removeTestRows() throws SQLException {
+        testData.deleteEverythingCreated();
     }
 
     @Test

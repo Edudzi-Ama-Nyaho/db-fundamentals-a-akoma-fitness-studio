@@ -2,6 +2,8 @@ package com.amalitech.akoma.database;
 
 import java.sql.SQLException;
 import java.util.Optional;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 
 /** Turns a database refusal into the business rule it protects, named in plain words. */
 public final class SqlRefusals {
@@ -17,7 +19,7 @@ public final class SqlRefusals {
 
     /** True when the database refused a booking because the class has no free seat left. */
     public static boolean isNoSeatLeft(SQLException failure) {
-        String detail = failure.getMessage() == null ? "" : failure.getMessage();
+        String detail = violatedConstraint(failure);
         boolean classFull = CHECK_VIOLATION.equals(failure.getSQLState())
                 && detail.contains("seat_within_capacity");
         boolean seatJustTaken = UNIQUE_VIOLATION.equals(failure.getSQLState())
@@ -29,7 +31,7 @@ public final class SqlRefusals {
     public static Optional<BusinessRuleException> asRuleBroken(SQLException failure,
             String attempt) {
         String state = failure.getSQLState();
-        String detail = failure.getMessage() == null ? "" : failure.getMessage();
+        String detail = violatedConstraint(failure);
         String rule = null;
         if (CHECK_VIOLATION.equals(state) && detail.contains("seat_within_capacity")) {
             rule = "the class is full, so every seat is taken";
@@ -54,5 +56,20 @@ public final class SqlRefusals {
             return Optional.empty();
         }
         return Optional.of(new BusinessRuleException(attempt + " was refused: " + rule, failure));
+    }
+
+    /**
+     * The name of the constraint the database reports as broken. The PostgreSQL driver gives it
+     * as its own field, which doesn't depend on the message's wording or language; the message
+     * is only a fallback for a failure that doesn't carry that field.
+     */
+    private static String violatedConstraint(SQLException failure) {
+        if (failure instanceof PSQLException postgresFailure) {
+            ServerErrorMessage serverError = postgresFailure.getServerErrorMessage();
+            if (serverError != null && serverError.getConstraint() != null) {
+                return serverError.getConstraint();
+            }
+        }
+        return failure.getMessage() == null ? "" : failure.getMessage();
     }
 }

@@ -6,7 +6,6 @@ import com.amalitech.akoma.booking.BookingRequest;
 import com.amalitech.akoma.booking.BookingStatus;
 import com.amalitech.akoma.database.BusinessRuleException;
 import com.amalitech.akoma.database.DatabaseSettings;
-import com.amalitech.akoma.database.StudioLookup;
 import com.amalitech.akoma.member.Member;
 import com.amalitech.akoma.member.MemberDao;
 import com.amalitech.akoma.member.NewMember;
@@ -34,8 +33,13 @@ public final class AkomaDemo {
             DataSource dataSource = DatabaseSettings.fromEnvironment();
             new Walkthrough(new MemberDao(dataSource), new BookingDao(dataSource),
                     new WaitlistDao(dataSource), new StudioLookup(dataSource)).run();
-        } catch (BusinessRuleException | RuntimeException failure) {
-            System.err.println("Demo stopped: " + failure.getMessage());
+        } catch (BusinessRuleException refusal) {
+            System.err.println("Demo stopped, a studio rule refused a step: "
+                    + refusal.getMessage());
+            System.exit(1);
+        } catch (RuntimeException fault) {
+            System.err.println("Demo stopped by an unexpected fault: " + fault.getMessage());
+            fault.printStackTrace();
             System.exit(1);
         }
     }

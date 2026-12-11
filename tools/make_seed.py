@@ -1,5 +1,10 @@
-"""Generate sql/02-seed.sql from the lab's CSV exports (run: python3 -I make_seed.py DATA_DIR OUT)."""
-import csv, sys
+"""Generate sql/02-seed.sql from the lab's CSV exports.
+
+Run: python3 -I make_seed.py DATA_DIR OUT
+"""
+import csv
+import sys
+import textwrap
 from pathlib import Path
 
 data, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -25,15 +30,20 @@ for email, c in change_by_email.items():
 
 L = []
 w = L.append
-w('-- Seed data for the Akoma schema, generated from the CSV exports in data/.')
-w('-- Cleaning applied (see MODEL.md): Kwame Owusu\'s two email spellings are one member (A4);')
-w('-- his duplicate booking ' + DUPLICATE_BOOKING + ' is dropped (A6); booking ' + OVERFILLING_BOOKING
-  + ' is left out because it overfills')
-w('-- the Strength session on 2025-02-07 (sql/03-rule-checks.sql shows the database refusing it).')
-w('-- Imported records with no named author link to the "Spreadsheet import" staff row (A14).')
-w('-- Imported members join, and plan prices start, on 2025-01-01, before the earliest record (A5).')
-w('-- Imported bookings keep their export IDs; booked_at is the session start, as the export has no')
-w('-- booking time (A3). Rows marked "edge case" are added so questions 1 and 3 have cases to show.')
+HEADER = (
+    'Seed data for the Akoma schema, generated from the CSV exports in data/. Cleaning applied'
+    ' (see MODEL.md): Kwame Owusu\'s two email spellings are one member (MODEL.md A4); his'
+    f' duplicate booking {DUPLICATE_BOOKING} is dropped (MODEL.md A6); booking'
+    f' {OVERFILLING_BOOKING} is left out because it overfills the Strength session on 2025-02-07'
+    ' (sql/03-rule-checks.sql shows the database refusing it). Imported records with no named'
+    ' author link to the "Spreadsheet import" staff row (MODEL.md A14). Imported members join,'
+    ' and plan prices start, on 2025-01-01, before the earliest record (MODEL.md A5). Imported'
+    ' bookings keep their export IDs; booked_at is the session start, as the export has no'
+    ' booking time (MODEL.md A3). Rows marked "edge case" are added so questions 1 and 3 have'
+    ' cases to show.'
+)
+for header_line in textwrap.wrap(HEADER, width=97, break_on_hyphens=False):
+    w('-- ' + header_line)
 w('SET search_path TO akoma;')
 w('')
 w('INSERT INTO staff (full_name, role) VALUES')
@@ -42,7 +52,7 @@ staff += [(t, "trainer") for t in trainers]
 w(',\n'.join(f'    ({q(n)}, {q(r)})' for n, r in staff) + ';')
 w('')
 w('-- Edge cases for question 3: Adwoa Badu joined over 30 days ago and never booked;')
-w('-- Kwesi Appiah joined 8 days ago and has not booked yet (A5).')
+w('-- Kwesi Appiah joined 8 days ago and has not booked yet (MODEL.md A5).')
 w('INSERT INTO member (full_name, email, phone, joined_on) VALUES')
 vals = [f"    ({q(m['member_name'])}, {q(e)}, {q(m['member_phone'])}, DATE '2025-01-01')"
         for e, m in members.items()]
@@ -94,7 +104,8 @@ w('')
 w('INSERT INTO member_note (member_id, note_text, written_by, written_at)')
 w('SELECT m.member_id, v.note_text, s.staff_id, TIMESTAMP \'2025-01-01 00:00\'')
 w('FROM (VALUES')
-w(',\n'.join(f"    ({q(e)}, {q(m['member_notes'])})" for e, m in members.items() if m['member_notes']))
+notes = [(e, m['member_notes']) for e, m in members.items() if m['member_notes']]
+w(',\n'.join(f"    ({q(e)}, {q(note)})" for e, note in notes))
 w(') AS v (email, note_text)')
 w('JOIN member m ON lower(m.email) = v.email')
 w("JOIN staff s ON s.full_name = 'Spreadsheet import';")
@@ -114,7 +125,7 @@ w(') AS v (class_type, trainer, starts_at, capacity)')
 w('JOIN class_type ct ON ct.name = v.class_type')
 w('JOIN staff s ON s.full_name = v.trainer;')
 w('')
-w('-- Seats are numbered per session in export order (A15).')
+w('-- Seats are numbered per session in export order (MODEL.md A15).')
 w('INSERT INTO booking (booking_id, member_id, session_id, session_capacity, seat_no, booked_at,')
 w('                     status)')
 w('OVERRIDING SYSTEM VALUE')

@@ -18,12 +18,13 @@ import javax.sql.DataSource;
  * transaction. Bookings are never physically deleted (the brief: history is never lost), so
  * cancelling is this entity's delete and reinstating is its update. A cancellation hands the
  * freed seat to the first member on the session's waitlist in the same transaction, and
- * fillFreeSeats does the same for every seat a capacity increase opens (A17).
+ * fillFreeSeats does the same for every seat a capacity increase opens.
  */
 public class BookingDao {
 
-    // Each change picks the lowest free seat, or capacity + 1 when none is free, so the
-    // database's own seat_within_capacity rule refuses the booking. Java never counts seats.
+    // The SQL picks the lowest free seat, or capacity + 1 when none is free, and the database's
+    // seat_within_capacity rule then refuses the booking. The Java code never decides whether a
+    // class is full: the database does.
     private static final String INSERT_BOOKING = """
             INSERT INTO booking (member_id, session_id, session_capacity, seat_no)
             SELECT ?, cs.session_id, cs.capacity,

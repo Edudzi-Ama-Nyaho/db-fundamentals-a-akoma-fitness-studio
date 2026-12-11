@@ -44,7 +44,7 @@ EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'Refused, capacity (cut below seats taken): %', SQLERRM;
 END $$;
 
--- 4. One active booking per member per session (A6): Kwame's duplicate booking 95.
+-- 4. One active booking per member per session (MODEL.md A6): Kwame's duplicate booking 95.
 DO $$
 BEGIN
     INSERT INTO booking (member_id, session_id, session_capacity, seat_no)
@@ -57,7 +57,7 @@ EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'Refused, one booking per member per session: %', SQLERRM;
 END $$;
 
--- 5. A trainer can't lead two sessions starting at the same time (A1).
+-- 5. A trainer can't lead two sessions starting at the same time (MODEL.md A1).
 DO $$
 BEGIN
     INSERT INTO class_session (class_type_id, trainer_id, starts_at, capacity)
@@ -69,7 +69,7 @@ EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'Refused, trainer double-booked: %', SQLERRM;
 END $$;
 
--- 6. Two members can't share an email, whatever the capitals (A4).
+-- 6. Two members can't share an email, whatever the capitals (MODEL.md A4).
 DO $$
 BEGIN
     INSERT INTO member (full_name, email, joined_on)
