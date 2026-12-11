@@ -1,40 +1,39 @@
-# Akoma Fitness Studio: Data and Business Questions
+# Akoma Fitness Studio: the data foundation
 
-Starter materials for the **Database Fundamentals** applied lab. Read the lab brief
-alongside these files; it explains the business and how your work is assessed.
-There is no starter code: you design and build the database from the brief.
+A PostgreSQL database and a small Java layer for a fitness studio whose members book scheduled
+classes. It replaces spreadsheets that let classes be overbooked and lost a member's old plan.
 
-## What you are given
+## What it does
 
-- `data/class_bookings.csv`, `data/plans.csv`, `data/plan_changes.csv`: today's records.
-- `BUSINESS_QUESTIONS.md`: the questions your database and SQL must answer, and the
-  rule it must enforce. Your schema and queries are checked against it.
+- **A class can never be booked past its capacity:** the database itself refuses the extra
+  booking (`sql/01-schema.sql`, table `booking`; proof in `sql/03-rule-checks.sql`).
+- **History is never lost:** plans and prices are dated versions, bookings are cancelled rather
+  than deleted, and every booking change records who made it and when.
+- **The owner's five questions are answered** in `sql/04-business-answers.sql`.
+- **The Java layer uses parameterised queries only**, so input can never change a query.
+- **The one improvement is a waitlist:** a member turned away from a full class can wait, and is
+  booked automatically when a seat opens (`sql/05-waitlist.sql`, Java package `waitlist`).
 
-The files are exports from how the business keeps its records today. They are messy
-on purpose. Read them before you design anything: they show what goes wrong when the
-data lives this way.
+## Quick start
 
-## Setting up PostgreSQL
+You need PostgreSQL 18 (with pgAdmin) and a JDK 21 or newer; the Java runs from IntelliJ.
 
-The lab uses **PostgreSQL**. The quickest setup is Docker:
+1. In pgAdmin, create a database called `akomafitnessdb` and run, in order:
+   `sql/01-schema.sql`, `sql/02-seed.sql`, `sql/05-waitlist.sql`.
+2. Run `sql/03-rule-checks.sql` and `sql/06-waitlist-checks.sql`: every attempt to break a rule
+   prints "Refused", then "Unchanged".
+3. In IntelliJ, open `java/pom.xml` as a Maven project and set the environment variable
+   `AKOMA_DB_PASSWORD` to your PostgreSQL password.
+4. Run `AkomaDemo` (13 steps), and `mvn clean test` from the Maven tab (7 tests pass).
 
-```bash
-docker run --name labdb -e POSTGRES_PASSWORD=lab -p 5432:5432 -d postgres:17
-```
+Step-by-step instructions and the expected output of each step are in [`GUIDE.md`](GUIDE.md).
 
-Then connect with any client (psql, IntelliJ's database tool, DBeaver) to
-`localhost:5432`, user `postgres`, password `lab`. Load the CSV files with your
-client's import tool or with `\copy` in psql.
+## Read more
 
-## What you hand in
-
-See the lab brief for the full list. In short:
-
-1. **MODEL.md**, committed before you write any schema: your draft ERD and your
-   ambiguity log. Your reviewer reads it, and when it was committed, in the live review.
-2. Your schema (DDL) and seed-data scripts. Your constraints must make an overbooked class impossible.
-3. Your SQL answers to every question in `BUSINESS_QUESTIONS.md`, each with a one-line note.
-4. A Java data-access layer over JDBC for two of your entities, with full create, read,
-   update and delete and a small runnable demo. Every query must use parameters: never
-   build SQL by pasting values into a string.
-5. Your design rationale and one improvement beyond the brief.
+| File | What's in it |
+|---|---|
+| [`MODEL.md`](MODEL.md) | The conceptual and logical ERDs and the ambiguity log (A1 to A19) |
+| [`DESIGN.md`](DESIGN.md) | Why it's built this way: 3NF table by table, virtual classes, where the notes live, the waitlist |
+| [`GUIDE.md`](GUIDE.md) | Full instructions, the Java layer, how to extend it, known limits and open actions |
+| [`evidence/`](evidence/README.md) | The raw-data investigation and the demo and test runs |
+| [`BUSINESS_QUESTIONS.md`](BUSINESS_QUESTIONS.md) | The five questions the database answers |
